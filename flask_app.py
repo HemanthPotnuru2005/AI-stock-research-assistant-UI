@@ -1,5 +1,7 @@
 import os
 import threading
+import time
+import urllib.request
 from flask import Flask, jsonify, render_template, request
 from langchain_core.messages import AIMessage, HumanMessage
 import yfinance as yf
@@ -145,6 +147,51 @@ def history():
         return jsonify({"error": str(exc)}), 500
 
 
+_keep_alive_started = False
+
+
+def _keep_alive_loop(url: str, interval_seconds: int) -> None:
+    """Periodically ping the health endpoint to keep a persistent server awake."""
+    while True:
+        time.sleep(interval_seconds)
+        try:
+            with urllib.request.urlopen(url, timeout=10):
+                pass
+        except Exception:
+            pass
+
+
+def start_keep_alive() -> None:
+    """Start the background keep-alive timer once on persistent (non-serverless) hosts."""
+    global _keep_alive_started
+    if _keep_alive_started or os.environ.get("VERCEL"):
+        return
+
+    with _lock:
+        if _keep_alive_started:
+            return
+        _keep_alive_started = True
+
+    port = int(os.environ.get("PORT", 5000))
+    base_url = (
+        os.environ.get("KEEP_ALIVE_URL")
+        or os.environ.get("RENDER_EXTERNAL_URL")
+        or f"http://127.0.0.1:{port}"
+    ).rstrip("/")
+    interval = int(os.environ.get("KEEP_ALIVE_INTERVAL", 600))
+
+    thread = threading.Thread(
+        target=_keep_alive_loop,
+        args=(f"{base_url}/api/health", interval),
+        daemon=True,
+    )
+    thread.start()
+
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        start_keep_alive()
     app.run(host="127.0.0.1", port=port, debug=True)
+else:
+    start_keep_alive()
