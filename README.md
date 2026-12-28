@@ -24,7 +24,7 @@ The frontend was designed and developed using Google Antigravity as an AI-assist
 
 ## Live Demo
 
-**Live Application:** [Launch AI Stock Research Assistant](https://ai-stock-research-assistant-ui.vercel.app/)
+**Live Application:** [Launch AI Stock Research Assistant](https://ai-stock-research-assistant-ui-liard.vercel.app/)
 
 ## Key Features
 
